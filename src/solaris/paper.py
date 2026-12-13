@@ -331,12 +331,141 @@ def _e8(m, c):
     m["EeightMarksMax"] = f(u["ground_control"]["max_abs_delta_m"], 2)
     m["EeightMarksN"] = len(u["ground_control"]["marks"])
     sv = pd.read_csv(R / "e8" / "table_e8_svf.csv", dtype={"id": str})
-    for tag, d in (("All", sv), ("Kept", sv[sv.id != c["e8_svf"]["exclude_id"]])):
+    for tag, d in (("All", sv), ("Kept", sv[~sv.on_structure])):
         e = d.svf_engine_a_2 - d.svf_image
         m[name("EeightSvf", tag, "N")] = len(d)
         m[name("EeightSvf", tag, "Mae")] = f(e.abs().mean(), 3)
         m[name("EeightSvf", tag, "Rmse")] = f(np.sqrt((e**2).mean()), 3)
         m[name("EeightSvf", tag, "R")] = f(np.corrcoef(d.svf_image, d.svf_engine_a_2)[0, 1], 2)
+        m[name("EeightSvf", tag, "Bias")] = f(e.mean(), 3)
+    m["EeightSvfDeck"] = int(sv.on_structure.sum())
+    m["EeightSvfRoutes"] = sv.route.nunique()
+
+
+def side_roof(c):
+    """Driving side-to-roof irradiance ratio per route (E3 trips) and the measured values."""
+    fr = c["field_side_roof"]
+    t = pd.read_csv(R / "e3" / "table_e3_trips.csv")
+    t = t[(t.case == fr["case"]) & (t.sky == fr["sky"]) & (t.route != "R-TUNNEL")]
+    side = 0.5 * (t.inc_side_left_Wh_m2 + t.inc_side_right_Wh_m2)
+    g = pd.DataFrame({"route": t.route, "side": side, "roof": t.inc_roof_Wh_m2})
+    by = g.groupby("route")[["side", "roof"]].sum()
+    out = {"all": g.side.sum() / g.roof.sum(), **(by.side / by.roof).to_dict()}
+    side_tno, roof_tno = fr["tno2025"]
+    return out, {"wetzel2022": fr["wetzel2022"], "tno2025": side_tno / roof_tno}
+
+
+def _field(m, c):
+    ours, lit = side_roof(c)
+    m["FieldSideRoof"] = f(ours["all"], 2)
+    for r in ("R-OPEN", "R-MIXED", "R-DENSE"):
+        m[name("FieldSideRoof", r.split("-")[1].title())] = f(ours[r], 2)
+    m["FieldSideRoofLo"] = f(min(ours[r] for r in ("R-OPEN", "R-MIXED", "R-DENSE")), 2)
+    m["FieldSideRoofHi"] = f(max(ours[r] for r in ("R-OPEN", "R-MIXED", "R-DENSE")), 2)
+    m["FieldWetzel"] = f(lit["wetzel2022"], 2)
+    m["FieldTno"] = f(lit["tno2025"], 2)
+
+
+def _e6_holdout(m):
+    h = _json("e6/summary_e6_holdout.json")
+    m["EsixHoldErr"] = pct(h["energy_weighted_abs_err"], 1)
+    m["EsixHoldMaxErr"] = pct(h["max_abs_err_case"], 1)
+    for src in ("driving", "parking"):
+        k = name("EsixHold", src.capitalize())
+        m[k + "Err"] = pct(h["holdout"][src]["err"], 1)
+        m[k + "Model"] = f(h["holdout"][src]["F_mm_model"], 3)
+        m[k + "Fit"] = f(h["holdout"][src]["F_mm_fit"], 3)
+        m[name("EsixFitset", src.capitalize(), "Err")] = pct(h["fit_set"][src]["err"], 1)
+
+
+def _e9(m):
+    s = _json("e9/summary_e9.json")
+    fine = _json("e9/summary_e9_fine.json")
+    m["EnineClosure"] = sci(max(v["rel"] for v in fine["closure"].values()))
+    t = pd.read_csv(R / "e9" / "table_e9.csv")
+    for a, d in s["archetypes"].items():
+        k = name("Enine", a)
+        m[k + "Ideal"] = f(d["fss_ideal"], 3)
+        m[k + "Conv"] = f(d["fss_converter_only"], 3)
+        m[k + "ConvLoss"] = pct(d["converter_loss_share"], 1)
+        for w, v in d["fss_direct"].items():
+            m[name(k, "Direct", w)] = f(v, 3)
+            m[name(k, "DirectLoss", w)] = pct(d["loss_share_direct"][w], 0)
+            m[name(k, "DirectCharges", w)] = d["charges_direct"][w]
+        for w, v in d["fss_buffer"].items():
+            m[name(k, "Buffer", w)] = f(v, 3)
+            m[name(k, "BufferLoss", w)] = pct(d["loss_share_buffer"][w], 0)
+        m[k + "ChargesIdeal"] = d["charges_ideal"]
+        if "park_energy_share_cooling" in d:
+            m[k + "ParkCoolShare"] = pct(d["park_energy_share_cooling"], 0)
+        for arch in ("direct", "buffer"):
+            if f"fss_{arch}_nocool" in d:
+                tag = arch.capitalize() + "Nocool"
+                for w, v in d[f"fss_{arch}_nocool"].items():
+                    m[name(k, tag, w)] = f(v, 3)
+                    m[name(k, tag + "Loss", w)] = pct(d[f"loss_share_{arch}_nocool"][w], 0)
+        bb = d["buffer_better_from_W"]
+        m[k + "BufferFrom"] = "--" if bb is None else f"{bb:g}"
+        g = t[t.archetype == a]
+        ideal = g[g.architecture == "ideal"].iloc[0]
+        m[k + "Harvest"] = thousands(ideal.harvest_kWh)
+    for a, d in fine["composition"].items():
+        m[name("Enine", a, "Fsh")] = f(d["F_sh"], 3)
+        st = d["states"]
+        park = sum(v["w"] for k_, v in st.items() if k_.startswith("park:"))
+        m[name("Enine", a, "ParkWeight")] = pct(park, 0)
+
+
+def _e10(m):
+    s = _json("e10/summary_e10.json")
+    m["EtenHours"] = thousands(s["hours"])
+    for k, d in {**s["surfaces"], "Vert": s["vertical_mean"]}.items():
+        n = name("Eten", {"S40": "Tilt"}.get(k, k))  # S40 -> EtenTilt, V-E -> EtenVE
+        m[n + "Mbe"] = f(d["mbe_pct"], 1)
+        m[n + "Rmse"] = f(d["rmse_pct"], 1)
+        m[n + "R"] = f(d["r"], 3)
+        m[n + "RatioMeas"] = f(d["ratio_to_ghi_meas"], 2)
+        m[n + "RatioMod"] = f(d["ratio_to_ghi_mod"], 2)
+    v = [d for k, d in s["surfaces"].items() if k.startswith("V-")]
+    m["EtenVMbeLo"] = f(min(d["mbe_pct"] for d in v), 1)
+    m["EtenVMbeHi"] = f(max(d["mbe_pct"] for d in v), 1)
+    m["EtenVRmseLo"] = f(min(d["rmse_pct"] for d in v), 1)
+    m["EtenVRmseHi"] = f(max(d["rmse_pct"] for d in v), 1)
+
+
+def _e11(m):
+    s = _json("e11/summary_e11.json")
+    t = pd.read_csv(R / "e11" / "table_e11.csv")
+    for a, d in s["archetypes"].items():
+        k = name("Eeleven", a)
+        m[k + "Elast"] = f(d["elasticity_kappa"], 2)
+        m[k + "OneMinusCurt"] = f(d["one_minus_curtailed_share"], 2)
+        top = d["ranking"][0]
+        m[k + "Top"] = top
+        m[k + "TopSwing"] = f(d["swing_pp"][top], 1)
+        for fac, sw in d["swing_pp"].items():
+            m[name(k, fac.title(), "Swing")] = f(sw, 1)
+        g = t[t.archetype == a].set_index("factor")
+        for fac, r in g.iterrows():
+            m[name(k, fac.title(), "Min")] = f(r.fss_min, 3)
+            m[name(k, fac.title(), "Max")] = f(r.fss_max, 3)
+    m["EelevenHoldErr"] = pct(s["mismatch_holdout_err"], 1)
+
+
+def _e12(m):
+    s = _json("e12/summary_e12.json")
+    m["EtwelveN"] = s["n_stalls"]
+    for site, d in s["settings"].items():
+        k = name("Etwelve", site)
+        for q in ("min", "max", "q25", "q75"):
+            m[name(k, q.capitalize())] = f(d[q], 2)
+        m[k + "Rank"] = d["ref_rank"] + 1  # 1 = lowest F_park of the n stalls
+        m[k + "N"] = d["n"]
+        m[k + "Below"] = d["ref_rank"]  # stalls with a lower F_park than the reference
+    for a, d in s["archetypes"].items():
+        k = name("Etwelve", a)
+        for q in ("q25", "q75"):
+            m[name(k, "Fss", q.capitalize())] = f(d[f"fss_{q}"], 3)
 
 
 def macros(out):
@@ -347,6 +476,12 @@ def macros(out):
     _e5_e6(m)
     _e7(m)
     _e8(m, c)
+    _field(m, c)
+    _e6_holdout(m)
+    _e9(m)
+    _e10(m)
+    _e11(m)
+    _e12(m)
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     Path(out).write_text(m.tex(), encoding="utf-8", newline="\n")
     return dict(m)
@@ -717,7 +852,7 @@ def fig_waterfall(path):
     clab = {"facets": "facet orientation", "parking": "parking shade",
             "buildings": "driving, buildings", "trees": "driving, trees",
             "mismatch": "electrical mismatch"}  # fmt: skip
-    fig, ax = plt.subplots(figsize=(COL_W, 1.95))
+    fig, ax = plt.subplots(figsize=(COL_W, 1.55))
     for row, a in enumerate(ARCHS):
         d = t[t.archetype == a].set_index("step")
         y = len(ARCHS) - 1 - row
@@ -751,7 +886,7 @@ def fig_fmm(path):
     plt = _style()
     t = pd.read_csv(R / "e6" / "table_e6.csv")
     fit = _json("e6/summary_e6.json")["fit"]
-    fig, ax = plt.subplots(figsize=(COL_W, 1.9))
+    fig, ax = plt.subplots(figsize=(COL_W, 1.55))
     for src, lab, col in (
         ("driving", "R-DENSE driving (1 s)", OI["blue"]),
         ("parking", "P2, P3 parked (5 min)", OI["verm"]),
@@ -768,7 +903,7 @@ def fig_fmm(path):
             transform=ax.transAxes, ha="center", va="top", fontsize=7)  # fmt: skip
     ax.set_xlabel("Beam-shaded fraction of the facet, $s$")
     ax.set_ylabel(r"Mismatch factor $F_{\mathrm{mm}}$")
-    ax.set_xlim(0, 1)
+    ax.set_xlim(-0.02, 1.04)  # room for the s = 1 marker
     ax.set_ylim(0, 1.05)
     lg = ax.legend(loc="lower left", bbox_to_anchor=(0, 1.0), ncol=3, fontsize=6.8,
                    borderaxespad=0.1, handletextpad=0.3, columnspacing=1.0)  # fmt: skip
@@ -790,7 +925,7 @@ def fig_nomograph(path):
     inv = inv[(inv.allocation == s["allocation_base"]) & (inv.kappa == s["kappa_base"])]
     v = yaml.safe_load((REPO_ROOT / "configs" / "vehicle" / "solaris_p0.yaml").read_text("utf-8"))
     A0 = sum(fc["area_m2"] for fc in v["facets"])
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(PAGE_W, 1.95))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(PAGE_W, 1.7))
     ymax = 80
 
     def spread(ends, gap):
@@ -821,7 +956,7 @@ def fig_nomograph(path):
         c = nomo[nomo.curve == f"B0-{sc}"]
         ax.plot(c.km_day, c.A_req_m2, ls=ls, color=INK2, lw=1.0)
         ends_a[f"B0 Scen. {sc}"] = (c.km_day.iloc[-1], c.A_req_m2.iloc[-1])
-    for ends, a_, gap, dx in ((ends_a, ax, 5.0, 1.5), (ends_b, bx, 0.11, 0.5)):
+    for ends, a_, gap, dx in ((ends_a, ax, 8.5, 1.5), (ends_b, bx, 0.17, 0.5)):
         ys = spread({k: v[1] for k, v in ends.items()}, gap)
         for k, (xe, _ye) in ends.items():
             a_.text(xe + dx, ys[k], k, fontsize=7 if k in ARCH_COL else 6.5,
@@ -856,43 +991,197 @@ def fig_nomograph(path):
 
 
 def fig_validation(path, c):
+    """Three validation levels in one column: (a) Unity vs raster, (b) Mapillary SVF,
+    (c) SRRL measured vs modeled irradiance, (d) side/roof ratio vs on-vehicle measurements."""
     plt = _style()
     t = pd.read_csv(R / "e8" / "table_e8_trips.csv")
     sv = pd.read_csv(R / "e8" / "table_e8_svf.csv", dtype={"id": str})
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(COL_W, 1.9))
+    srrl = pd.read_csv(R / "e10" / "table_e10_hourly.csv")
+    s10 = _json("e10/summary_e10.json")
+    fig, axs = plt.subplots(2, 2, figsize=(COL_W, 2.95))
+    (ax, bx), (cx, dx) = axs
+    ttl = dict(loc="left", fontsize=7)
+
     xr, yu = 100 * t.lit_raster, 100 * t.lit_unity
     ax.fill_between([0, 100], [-2, 98], [2, 102], color="#cfe3f2", lw=0, label=r"$\pm2$ pp")
     ax.plot([0, 100], [0, 100], color=INK2, lw=0.5)
-    ax.plot(xr, yu, "o", ms=2.3, color=OI["blue"], mew=0)
+    ax.plot(xr, yu, "o", ms=2.1, color=OI["blue"], mew=0)
     i = int(np.argmax(np.abs(yu - xr)))
-    ax.plot(xr[i], yu[i], "o", ms=4.5, mfc="none", mec=OI["verm"], mew=0.9)
+    ax.plot(xr[i], yu[i], "o", ms=4.3, mfc="none", mec=OI["verm"], mew=0.9)
     ax.annotate(f"{abs(yu[i] - xr[i]):.2f} pp", (xr[i], yu[i]), xytext=(-24, 10),
-                textcoords="offset points", fontsize=6.5, color=OI["verm"],
+                textcoords="offset points", fontsize=6.3, color=OI["verm"],
                 arrowprops=dict(arrowstyle="-", lw=0.5, color=OI["verm"]))  # fmt: skip
-    ax.set_xlim(0, 100)
-    ax.set_ylim(0, 100)
-    ax.set_xlabel("Lit, Python raster (%)")
-    ax.set_ylabel("Lit, Unity (%)")
-    ax.set_title(f"(a) {len(t)} R-DENSE trip-dates", loc="left", fontsize=7)
-    ax.legend(loc="lower right", fontsize=6.5, handlelength=1.2)
-    ex = sv.id == c["e8_svf"]["exclude_id"]
+    ax.set(xlim=(0, 100), ylim=(0, 100))
+    ax.set_xlabel("Lit, Python raster (%)", labelpad=1)
+    ax.set_ylabel("Lit, Unity (%)", labelpad=1)
+    ax.set_title(f"(a) Unity, {len(t)} trip-dates", **ttl)
+    ax.legend(loc="lower right", fontsize=6.3, handlelength=1.2)
+
+    ex = sv.on_structure.astype(bool)
     bx.plot([0, 1], [0, 1], color=INK2, lw=0.5)
-    for route, col in (("R-DENSE", OI["blue"]), ("R-MIXED", OI["green"])):
+    rcol = {"R-OPEN": OI["orange"], "R-MIXED": OI["green"], "R-DENSE": OI["blue"]}
+    for route, col in rcol.items():
         d = sv[(sv.route == route) & ~ex]
-        bx.plot(d.svf_image, d.svf_engine_a_2, "o", ms=3, color=col, mew=0, label=route)
+        if len(d):
+            bx.plot(d.svf_image, d.svf_engine_a_2, "o", ms=2.6, color=col, mew=0, alpha=0.9,
+                    label=route.split("-")[1].title())  # fmt: skip
     d = sv[ex]
-    bx.plot(d.svf_image, d.svf_engine_a_2, "x", ms=4, mew=1.0, color=OI["verm"], label="overpass")
-    e_all = (sv.svf_engine_a_2 - sv.svf_image).abs().mean()
+    bx.plot(d.svf_image, d.svf_engine_a_2, "x", ms=3.6, mew=0.9, color=OI["verm"], label="deck")
     e_kept = (sv[~ex].svf_engine_a_2 - sv[~ex].svf_image).abs().mean()
-    mae = f"MAE {e_all:.3f} (n = {len(sv)})\nMAE {e_kept:.3f} (n = {int((~ex).sum())})"
-    bx.text(0.02, 0.98, mae, transform=bx.transAxes, ha="left", va="top", fontsize=6.3)
-    bx.set_xlim(-0.04, 1.04)
-    bx.set_ylim(-0.04, 1.04)
-    bx.set_xlabel("SVF, panorama")
-    bx.set_ylabel("SVF, engine")
-    bx.set_title("(b) Mapillary SVF", loc="left", fontsize=7)
-    bx.legend(loc="lower right", fontsize=6, handletextpad=0.2, borderaxespad=0.1, handlelength=1)
-    fig.tight_layout(w_pad=0.6)
+    mae_txt = f"MAE {e_kept:.3f}" + chr(10) + f"$n$ = {int((~ex).sum())}"
+    bx.text(0.03, 0.97, mae_txt, transform=bx.transAxes, ha="left", va="top", fontsize=6.3)
+    bx.set(xlim=(-0.03, 1.03), ylim=(-0.03, 1.03))
+    bx.set_xlabel("SVF, panorama", labelpad=1)
+    bx.set_ylabel("SVF, engine", labelpad=1)
+    bx.set_title("(b) Mapillary sky view", **ttl)
+    bx.legend(loc="lower right", fontsize=5.8, handletextpad=0.1, borderaxespad=0.1,
+              handlelength=0.9, labelspacing=0.15)  # fmt: skip
+
+    top = 1000.0
+    cx.plot([0, top], [0, top], color=INK2, lw=0.5)
+    for k, col, lab in (("V-E", OI["orange"], "90° E"), ("V-S", OI["blue"], "90° S"),
+                        ("V-W", OI["purple"], "90° W")):  # fmt: skip
+        cx.plot(srrl[f"meas_{k}"], srrl[f"mod_{k}"], ",", color=col, alpha=0.35, rasterized=True)
+        cx.plot([], [], "s", ms=3, color=col, label=lab)
+    v = s10["vertical_mean"]
+    srrl_txt = chr(10).join(
+        ["3-plane mean", f"MBE {v['mbe_pct']:+.1f}%", f"RMSE {v['rmse_pct']:.1f}%"]
+    )
+    cx.text(0.03, 0.97, srrl_txt, transform=cx.transAxes, ha="left", va="top", fontsize=6.3)
+    cx.set(xlim=(0, top), ylim=(0, top))
+    cx.set_xticks([0, 500, 1000])
+    cx.set_yticks([0, 500, 1000])
+    cx.set_xlabel("Measured, SRRL (W/m$^2$)", labelpad=1)
+    cx.set_ylabel("Modeled (W/m$^2$)", labelpad=1)
+    cx.set_title(f"(c) Vertical planes, {s10['hours']:,} h", **ttl)
+    cx.legend(loc="lower right", fontsize=5.8, handletextpad=0.1, borderaxespad=0.1,
+              handlelength=0.9, labelspacing=0.15)  # fmt: skip
+
+    ours, lit = side_roof(c)
+    routes = ["R-OPEN", "R-MIXED", "R-DENSE"]
+    xs = np.arange(len(routes))
+    dx.bar(xs, [ours[r] for r in routes], width=0.6, color=[rcol[r] for r in routes], lw=0)
+    for x_, r in zip(xs, routes, strict=True):
+        dx.text(x_, ours[r] / 2, f"{ours[r]:.2f}", ha="center", va="center", fontsize=6.3,
+                color="white", fontweight="bold")  # fmt: skip
+    for val, lab, ls in ((lit["wetzel2022"], "Wetzel 2022", (0, (4, 2))),
+                         (lit["tno2025"], "TNO 2025", (0, (1, 1.2)))):  # fmt: skip
+        dx.axhline(val, color=INK, lw=0.7, ls=ls, label=f"{lab} ({val:.2f})")
+    dx.legend(loc="upper center", fontsize=5.8, ncol=1, handlelength=2.2, borderaxespad=0.15,
+              labelspacing=0.15, frameon=False)  # fmt: skip
+    dx.set_xticks(xs, [r.split("-")[1].title() for r in routes])
+    dx.set_ylim(0, 0.72)
+    dx.set_xlim(-0.5, len(routes) - 0.5)
+    dx.set_ylabel("Side / roof irradiance", labelpad=1)
+    dx.grid(axis="x", visible=False)
+    dx.set_title("(d) Model vs. vehicle field data", **ttl)
+    fig.tight_layout(w_pad=0.5, h_pad=0.6)
+    _save(fig, path)
+    plt.close(fig)
+
+
+def fig_render_col(path, c):
+    """One-column crop of the Unity render (no HUD panels), provider credit kept on the image."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    r = c["fig_render"]
+    im = Image.open(REPO_ROOT / "paper" / "figures" / r["file"]).convert("RGB")
+    im = im.crop(tuple(r["crop_px"]))
+    d = ImageDraw.Draw(im)
+    try:
+        fnt = ImageFont.truetype("arial.ttf", 26)
+    except OSError:
+        fnt = ImageFont.load_default()
+    w = d.textlength(r["credit"], font=fnt)
+    W, H = im.size
+    d.rectangle([W - w - 16, H - 38, W, H], fill=(0, 0, 0))
+    d.text((W - w - 8, H - 35), r["credit"], fill=(235, 235, 235), font=fnt)
+    if W > r["width_px"]:
+        im = im.resize((r["width_px"], round(H * r["width_px"] / W)), Image.LANCZOS)
+    im.save(path, optimize=True)
+
+
+def fig_powerpath(path):
+    """f_ss against the HV wake-up load: direct-to-HV (solid) and LV buffer (dashed),
+    with the ideal path (no part-load loss, no wake-up) as an open marker at the left."""
+    from matplotlib.lines import Line2D
+
+    plt = _style()
+    t = pd.read_csv(R / "e9" / "table_e9.csv")
+    fig, ax = plt.subplots(figsize=(COL_W, 1.55))
+    xmax = t.p_wake_W.max()
+    ends = {}
+    for a in ARCHS:
+        g = t[t.archetype == a]
+        col = ARCH_COL[a]
+        ideal = g[g.architecture == "ideal"].fss.iloc[0]
+        ax.plot(-0.035 * xmax, ideal, "o", ms=4, mfc="white", mec=col, mew=1.0, clip_on=False)
+        for arch, ls in (("direct", "-"), ("buffer", (0, (3, 1.6)))):
+            d = g[g.architecture == arch].sort_values("p_wake_W")
+            ax.plot(d.p_wake_W, d.fss, color=col, ls=ls, lw=1.1)
+        d = g[g.architecture == "direct"].sort_values("p_wake_W")
+        ends[a] = d.fss.iloc[-1]
+    # end labels, pushed apart where curves finish at nearly the same value
+    gap, prev = 0.03, -1.0
+    for a in sorted(ends, key=ends.get):
+        y = max(ends[a], prev + gap)
+        ax.text(xmax * 1.015, y, a, color=ARCH_COL[a], fontsize=7, va="center")
+        prev = y
+    ax.set_xlim(-0.06 * xmax, xmax)
+    ax.set_xlabel(r"HV wake-up load while parked, $P_{\mathrm{wake}}$ (W)")
+    ax.set_ylabel(r"$f_{\mathrm{ss}}$")
+    hs = [
+        Line2D([], [], ls="", marker="o", mfc="white", mec=INK, ms=4, label="ideal path"),
+        Line2D([], [], color=INK, lw=1.1, label="direct to HV (II)"),
+        Line2D([], [], color=INK, lw=1.1, ls=(0, (3, 1.6)), label="LV buffer (III)"),
+    ]
+    ax.legend(handles=hs, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=3, fontsize=6.8,
+              borderaxespad=0.1, handlelength=1.8, columnspacing=1.0)  # fmt: skip
+    _save(fig, path)
+    plt.close(fig)
+
+
+SENS_LABEL = {
+    "chain efficiency": r"Chain eff. $\kappa_{\mathrm{pv}}$ 0.70/0.86",
+    "cell temperature": "Cell temp., no rear air",
+    "tree transmissivity": r"Tree $\tau$ 0.1/0.3",
+    "parking heading": "Parking heading",
+    "mismatch": r"Mismatch, none/$-$holdout",
+    "traffic": "Traffic demand",
+    "weather year": "Weather year 2023",
+    "wake-up load": r"$P_{\mathrm{wake}}$ 25/700 W",
+}
+
+
+def fig_sensitivity(path, archs=("A1", "A2")):
+    """Tornado: change of final f_ss (pp) per factor for two archetypes."""
+    from matplotlib.patches import Patch
+
+    plt = _style()
+    t = pd.read_csv(R / "e11" / "table_e11.csv")
+    t = t[t.archetype.isin(archs)]
+    order = t.groupby("factor").swing_pp.max().sort_values().index.tolist()
+    fig, ax = plt.subplots(figsize=(COL_W, 1.6))
+    off = {a: (0.19 if i == 0 else -0.19) for i, a in enumerate(archs)}
+    ends = []
+    for y, fac in enumerate(order):
+        for a in archs:
+            r = t[(t.factor == fac) & (t.archetype == a)].iloc[0]
+            lo = 100 * (min(r.fss_min, r.fss_base) - r.fss_base)
+            hi = 100 * (max(r.fss_max, r.fss_base) - r.fss_base)
+            ax.barh(y + off[a], hi - lo, left=lo, height=0.34, color=ARCH_COL[a], lw=0)
+            ends += [lo, hi]
+    ax.set_xlim(min(ends) - 1.2, max(ends) + 0.8)  # no bar touches the frame
+    ax.axvline(0, color=INK, lw=0.7)
+    ax.set_yticks(range(len(order)), [SENS_LABEL.get(f_, f_) for f_ in order], fontsize=7)
+    ax.set_ylim(-0.6, len(order) - 0.4)
+    ax.set_xlabel(r"Change of final $f_{\mathrm{ss}}$ (percentage points)")
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="y", visible=False)
+    ax.spines["left"].set_visible(False)
+    names = cfg()["archetype_short"]
+    hs = [Patch(fc=ARCH_COL[a], label=f"{a} {names[a]}") for a in archs]
+    ax.legend(handles=hs, loc="lower left", fontsize=7, handlelength=1.0, frameon=False)
     _save(fig, path)
     plt.close(fig)
 
@@ -905,6 +1194,8 @@ FIGURES = {
     "fig_fmm.pdf": "fmm",
     "fig_nomograph.pdf": "nomograph",
     "fig_validation.pdf": "validation",
+    "fig_powerpath.pdf": "powerpath",
+    "fig_sensitivity.pdf": "sensitivity",
 }
 
 
@@ -920,6 +1211,9 @@ def figures(out_dir, only=None):
         "fmm": lambda: fig_fmm(out / "fig_fmm.pdf"),
         "nomograph": lambda: fig_nomograph(out / "fig_nomograph.pdf"),
         "validation": lambda: fig_validation(out / "fig_validation.pdf", c),
+        "render": lambda: fig_render_col(out / c["fig_render"]["column_file"], c),
+        "powerpath": lambda: fig_powerpath(out / "fig_powerpath.pdf"),
+        "sensitivity": lambda: fig_sensitivity(out / "fig_sensitivity.pdf"),
     }
     for k, job in jobs.items():
         if only is None or k in only:

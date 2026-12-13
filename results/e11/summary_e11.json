@@ -1,0 +1,145 @@
+{
+  "archetypes": {
+    "A1": {
+      "fss_base": 0.5121081208009836,
+      "fss_e5": 0.512108,
+      "elasticity_kappa": 0.94232327448773,
+      "one_minus_curtailed_share": 1.0,
+      "traffic_factor": {
+        "low": 1.0090517453851626,
+        "high": 1.0120570859810747
+      },
+      "heading_fss": {
+        "head0": 0.5031095560658211,
+        "head1": 0.5091240522343484,
+        "head2": 0.519758229215522,
+        "head3": 0.5164406456882427
+      },
+      "ranking": [
+        "wake-up load",
+        "chain efficiency",
+        "cell temperature",
+        "mismatch",
+        "parking heading",
+        "weather year",
+        "tree transmissivity",
+        "traffic"
+      ],
+      "swing_pp": {
+        "wake-up load": 13.808,
+        "chain efficiency": 9.669,
+        "cell temperature": 3.261,
+        "mismatch": 3.234,
+        "parking heading": 1.665,
+        "weather year": 0.354,
+        "tree transmissivity": 0.351,
+        "traffic": 0.062
+      }
+    },
+    "A2": {
+      "fss_base": 0.2556439071327909,
+      "fss_e5": 0.255644,
+      "elasticity_kappa": 0.8846934620400437,
+      "one_minus_curtailed_share": 1.0,
+      "traffic_factor": {
+        "low": 0.9945270370661048,
+        "high": 1.0022462372546483
+      },
+      "heading_fss": {
+        "head0": 0.24483291342334546,
+        "head1": 0.25473491169524143,
+        "head2": 0.26174371941585267,
+        "head3": 0.26126408399672413
+      },
+      "ranking": [
+        "wake-up load",
+        "chain efficiency",
+        "mismatch",
+        "parking heading",
+        "cell temperature",
+        "tree transmissivity",
+        "weather year",
+        "traffic"
+      ],
+      "swing_pp": {
+        "wake-up load": 5.866,
+        "chain efficiency": 4.54,
+        "mismatch": 3.541,
+        "parking heading": 1.691,
+        "cell temperature": 1.261,
+        "tree transmissivity": 0.347,
+        "weather year": 0.178,
+        "traffic": 0.033
+      }
+    },
+    "A3": {
+      "fss_base": 0.33489021361792454,
+      "fss_e5": 0.33489,
+      "elasticity_kappa": 0.9118955428632678,
+      "one_minus_curtailed_share": 1.0,
+      "traffic_factor": {
+        "low": 0.9945270370661047,
+        "high": 1.0022462372546483
+      },
+      "heading_fss": {
+        "head0": 0.32128926125857504,
+        "head1": 0.3327880054814726,
+        "head2": 0.3449261951551211,
+        "head3": 0.3405573925765297
+      },
+      "ranking": [
+        "wake-up load",
+        "mismatch",
+        "chain efficiency",
+        "parking heading",
+        "cell temperature",
+        "tree transmissivity",
+        "traffic"
+      ],
+      "swing_pp": {
+        "wake-up load": 11.709,
+        "mismatch": 6.859,
+        "chain efficiency": 6.125,
+        "parking heading": 2.364,
+        "cell temperature": 1.55,
+        "tree transmissivity": 0.348,
+        "traffic": 0.033
+      }
+    },
+    "A4": {
+      "fss_base": 0.2571167283236029,
+      "fss_e5": 0.257117,
+      "elasticity_kappa": 0.9322008089450629,
+      "one_minus_curtailed_share": 1.0,
+      "traffic_factor": {
+        "low": 1.0022354365143853,
+        "high": 1.0083732115277253
+      },
+      "heading_fss": {
+        "head0": 0.2608999097959953,
+        "head1": 0.2530691301190167,
+        "head2": 0.26101601723753015,
+        "head3": 0.2534818561418694
+      },
+      "ranking": [
+        "wake-up load",
+        "chain efficiency",
+        "cell temperature",
+        "parking heading",
+        "mismatch",
+        "traffic",
+        "tree transmissivity"
+      ],
+      "swing_pp": {
+        "wake-up load": 6.124,
+        "chain efficiency": 4.804,
+        "cell temperature": 1.29,
+        "parking heading": 0.795,
+        "mismatch": 0.524,
+        "traffic": 0.048,
+        "tree transmissivity": 0.011
+      }
+    }
+  },
+  "mismatch_holdout_err": 0.00469
+}

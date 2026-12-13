@@ -3,6 +3,223 @@
 Every decision that changes a number, claim or reference in the journal paper,
 newest first, with date and reason.
 
+## 2026-12-13 · P9 / external pre-submission review: wording, figures, 8-page fit (no new numbers)
+
+The authors pasted an outside review (minor revision). Each point was checked against the
+results before acting; only the valid ones were applied. No experiment was rerun.
+
+**Applied (text)**
+- Abstract: the curb result now carries its E12 stall range (0.25–0.35), says
+  "loses most through parking shade", and states that the 100 W figures are for direct charging.
+- f_ss is defined at first use as annual on-board harvest over annual demand.
+- §VI-A explains why f_ss falls less than F_geo: the Faiman gain and the
+  suspension and thermoelectric terms (about 3.4% of the harvest) do not depend on orientation.
+- §V-C defines P_f (from Eqs. 1 and 5) and calls P_tr the pack-side power.
+- §VI-D gives the buffer losses at 100 W next to those at 25 W.
+- §VIII: Fig. 11 is cited together with Fig. 10a. One clause says why SRRL was used:
+  it measures vertical planes, and measured components drive the transposition.
+- Conclusion: "for a car at the selected downtown curb"; the wake-up loss is
+  stated as a share of the delivered energy.
+
+**Not changed (checked)**
+- P5 roof size: already 3 m × 6 m, 4 m high in §IV-B.
+- A2 buffer 0.2256 vs direct 0.2263 at 100 W: the two values are close by coincidence,
+  confirmed in `results/e9`.
+- The buffer crossover sentence is kept, because it is backed by E9.
+- Ref. [1] and the first-page footnote now say "presented at" instead of "accepted for
+  presentation". ITEC-AP took place on 1–4 Dec 2026, and the authors confirmed the paper
+  was presented there. The same change is made in CITATION.cff, the README BibTeX, the
+  cover letter and SUBMISSION.md.
+
+**Figures (`src/solaris/paper.py`, `configs/paper.yaml`, Fig. 5 TikZ)**
+- Fig. 5: labels at \scriptsize. The "HV bus" label no longer overlaps the
+  wake label, which now reads "woken to charge: P_wake". The buffer-transfer arrow is labelled P_tr above and η_tr below,
+  clear of the LV buffer box.
+- Fig. 9: wider end-label spacing, so the B0 Scen. I/II labels and the A4/A2 labels
+  no longer touch. Height 1.8 → 1.7 in.
+- Fig. 11: the one-column Unity crop is scaled to 1400 px (400 dpi at column width;
+  IEEE asks for 300 dpi) so the PNG stays under the repository's 1 MB file limit.
+- References: TNO [34] now follows SRRL [33], so references are numbered in order of first citation.
+- Fig. 10: (c) label split over three lines, clear of the data; the caption says the label
+  scores the hourly mean of the three planes (so its RMSE is below each plane's); (d) bar values centred in
+  the bars, clear of the reference lines. Height 3.1 → 2.95 in.
+- Fig. 11: crop 80 px less sky and 29 px less road. The car and the credit are unchanged.
+- Fig. 1: boxes 2.1 → 1.85 cm high, with the check row moved up to match. The study-area map is untouched.
+
+**8-page fit**
+- The edits above pushed the paper to 9 pages. It is back to 8 after:
+  - shorter SRRL, Discussion (charging-path) and Conclusion sentences;
+  - dropping the 700 W buffer example (shown in Fig. 7);
+  - a shorter Table II note;
+  - removing the Fig. 10 caption clause;
+  - a shorter Mapillary reference;
+  - a tighter AI-disclosure sentence (same content).
+- 0 overfull boxes, 0 undefined references.
+
+**Code hygiene (ruff, before commit)**
+- `experiments/e11_sensitivity/run.py`: the inner `fss()` now binds its loop variables, and `zip(..., strict=True)` is used.
+- `src/solaris/paper.py`: long label lines are split, and `zip(..., strict=True)` is used.
+- E11 was rerun with `--forcerun`. `results/e11/*` is byte-identical.
+
+## 2026-12-13 · P9 / review follow-up: E9 no-cooling variant, E12 parking-stall spread
+
+The authors approved the recommended options from the simulated review:
+- rerun the power path without the parked-cooling waiver;
+- sample several stalls per parking setting;
+- keep the title.
+
+E0–E8, E10 and E11 results are unchanged; E11 tables are byte-identical after the E9 rerun.
+
+**E9 (`configs/experiments/e9.yaml`, `experiments/e9_powerpath/run.py`)**
+- The config flag `hv_awake_when_cooling` was never read by the code. It is now
+  wired into `awake_steps`.
+- New `variant_no_cooling_wake: true` adds `direct_nocool` and `buffer_nocool`
+  rows at P_wake 25, 100 and 700 W; in these rows the HV system is awake only
+  while driving.
+- New output `park_energy_share_cooling`: the share of parked PV energy that
+  arrives while the conference load cools the cabin.
+- All existing E9 numbers are unchanged. Only the second stage reran; the first
+  stage (`fine.npz`, `summary_e9_fine.json`) was marked current with `--touch`,
+  because it never reads the new keys.
+- Results:
+  - cooling holds the HV system awake for 52–66% of the parked harvest;
+  - without it, direct charging at 100 W loses 14% (A1) and 26% (A2) of the
+    delivered energy;
+  - the buffer still keeps f_ss = 0.449 and 0.226.
+- Paper: one sentence in §VI-D, a pointer in §IX, and the cooling limitation
+  shortened accordingly.
+
+**E12 (new rule `e12_parking_spread`, `configs/experiments/e12.yaml`)**
+- Draws up to 20 stalls per setting, at least 10 m apart and with seed 12,
+  using the same selection rules as P1–P3; P5 is the roof over each P1 stall.
+  The curb rule yields only 16 stalls.
+- Each stall uses the E4 arithmetic (5-min steps, 4 headings, τ = 0.03).
+- Each reference stall reproduces `results/e4/table_e4.csv` within 1e-6.
+  - The first run compared against the 4-decimal `summary_e4.json` and failed
+    its own check, so the comparison now uses the table (6 digits).
+- Interquartile ranges of F_park: P1 0.93–0.95, P2 0.34–0.47, P3 0.38–0.60,
+  P5 0.63–0.66.
+- The reference stalls sit inside their IQR except P2: only 3 of 16 curb stalls
+  receive less, so A2 is a pessimistic case.
+- Through Eq. (11), the IQR moves the final f_ss over 0.252–0.346 (A2) and
+  0.496–0.546 (A1).
+- Paper: an IQR column in Table II and one sentence in §VI-B. The limitation
+  "each parking setting is one site" was removed.
+
+**Space.** Kept at 8 pages with prose trims:
+- the intro, the city model, the routes and parking-site sentence, §VI-A and the
+  waterfall total (the grid charges are in Table III);
+- the buffer sentence, the Mapillary deck sentence, the design-equation test and
+  the conclusion opening;
+- the Table II note.
+
+Four single-column plots (waterfall, F_mm, power path, sensitivity) lost 0.1 in
+of height. The study-area map is unchanged.
+
+## 2026-12-13 · P9 / simulated T-TE review, text corrections (no new numbers)
+
+A five-seat simulated review (journal fit, methodology, VIPV domain, urban
+modelling, devil's advocate) ran on the 8-page build. Every reviewer recommended
+major revision. The corrections below were applied because they fix statements
+the results files contradict or overstate. No result, macro value or experiment
+changed. All new text uses existing macros.
+
+- **Wake-load basis.** §VI-D and the conclusion called the E9 losses (7/11/13% at
+  100 W) shares "of f_ss". The E9 code computes 1 − delivered/ideal-delivered
+  (and the converter loss over the harvest). The text now says "of the energy
+  delivered on the ideal path" and "of the harvest".
+- **SRRL 1.6%.** E10 `vertical_mean` is the hourly mean of the E/S/W planes, and
+  its errors partly cancel. The abstract and conclusion now give the per-plane
+  bias (1.0–2.2%). §VIII gives both. The Fig. 10c label now reads "3-plane mean"
+  (src/solaris/paper.py), and the caption says so. The text notes that no north
+  plane was available.
+- **Abstract and conclusion.** The phrase "mostly through parking shade" was
+  true only for A2; for A1, facet orientation (0.159) exceeds parking shade
+  (0.125). It now applies to the curb only. "Usually" became "often".
+- **κ_pv.** It is defined as in [1]: a real-world derating that includes the
+  converter, for an unshaded skin, so mismatch is not counted twice.
+- **P5 geometry.** The text said "4 m × 3 m". It now says "3 m × 6 m, 4 m high",
+  as in configs/site/phoenix.yaml.
+- **Parking-site rule.** One sentence now says that each site meets a fixed SVF
+  and distance rule around a hand-placed seed, as in the released configuration.
+- **Eq. (11).** F_k was described as "the route factor of Table II". It is now
+  described as the annual factor of the route over the archetype's trip hours,
+  because E9 computes it that way.
+- **Design equation.** The text now states that the 2.6% check is in-sample:
+  the factors come from the same simulation.
+- **Validation wording.**
+  - Unity and SOLWEIG test the code on the same surface model; only the
+    panoramas observe the city.
+  - The Mapillary bias is now reported (+0.033 sky).
+  - The side-to-roof comparison is labelled a plausibility check (the
+    measurements come from higher latitudes) and was moved from §VI-B into §VIII.
+  - The text now states that no independent check covers the parking sites.
+- **Sensitivity.** "City-model inputs matter least" is now limited to the
+  factors varied.
+- **Discussion.**
+  - The P_wake ranking is limited to the 25–700 W range tested.
+  - London is "likely an upper bound".
+  - New limitations: the HV system is awake during parked cooling above 28 °C;
+    the wake-up model has no wake energy or minimum on-time (so its losses are a
+    lower bound); each parking setting is one site; neighbouring cars, fine
+    overhangs and facade reflections are not modeled.
+- **Space.** Kept at 8 pages by tightening the contributions list, the intro,
+  the annual mapping, the waterfall, the power-path results and the Unity
+  horizon-band sentence. The D_max line was dropped from the Table III note
+  (Table I defines D_max).
+- **Bibliography** (pre-review check, same day).
+  - Reordered by first citation (IEEE numbering), 35 references.
+  - Shortened three entries: the Mapillary licence text, the word "version" on
+    Zenodo, and the NAIP host.
+
+## 2026-12-12 · P9 / pre-submission revision (power path, validation levels, sensitivity)
+
+Sources: new rules `e6_holdout`, `e9_powerpath`, `e10_fetch`, `e10_srrl`, `e11_sensitivity`;
+revised `e8_mapillary_*`; `src/solaris/powerpath.py`, `src/solaris/paper.py`,
+`configs/paper.yaml`, `paper/main.tex`. Prompted by the co-author pre-review (EV charging
+contribution, more modelling, PV power path, validation of the shading engine). E0–E7
+results unchanged; E5 final f_ss reproduced exactly by the ideal path of E9.
+
+- **Title.** "An Urban Digital Twin for Shading-Aware Energy Assessment of
+  Vehicle-Integrated Photovoltaics in Electric Vehicles" ("heavy" dropped: in T-TE it means
+  trucks and buses). The digital twin is defined after Kritzinger et al. (2018): digital
+  shadow of the city plus digital model of the vehicle.
+- **E9 power path (new).** Per-facet MPPT part-load loss (p0 = 0.5 %, k = 2 %, only the
+  part-load ratio added to κ = 0.80), direct-to-HV charging above a wake-up load P_wake and a
+  1 kWh LV buffer (η 0.95/0.95, 2 kW transfers, Yavasoglu 2025). The car is awake while
+  driving and while parked cabin cooling runs (T > 28 °C). P_wake swept 0–700 W (Peibst
+  2022, Kutter 2021, Karoui 2023). Closure against the hourly E5 CSV (table_e5.csv rounds to
+  6 significant digits): 3e-7. At 100 W direct: A1 0.479 (−7 %), A2 0.226 (−13 %); buffer
+  better from 25 W (A2) to 100 W (A1, A4). Table III gains a 100 W column.
+- **F_sh composition (new Eq. 11).** F_sh = Σ w_k F_k with open-sky energy weights, exact by
+  construction and tested (`tests/test_fsh_composition.py`). The planned elasticity equation
+  was dropped: in the conference model f_ss is linear in harvest, so it is trivial.
+- **E10 NREL SRRL (new).** 2023 one-minute BMS data, snow days (albedo > 0.4 or depth > 3 cm
+  by daytime median; sentinels dropped) and inconsistent records removed, 3,006 h. Vertical
+  E/S/W MBE 1.0–2.2 %, RMSE 5.4–8.2 %; 40° S MBE 0.1 %.
+- **E6 holdout (new).** Mismatch fit scored on R-MIXED, R-OPEN, P1, P5: energy-weighted
+  error 0.5 % (worst case a 7 Wh December trip, −15.6 %).
+- **E8 Mapillary expanded.** R-OPEN added, 40 per route, 75 m separation (override file
+  `configs/experiments/e8_mapillary.yaml`, so the Unity rules do not rerun). The deck panorama
+  is now excluded automatically (DSM − DEM above camera height), not by ID: n = 19 of 20,
+  MAE 0.071, r = 0.89.
+- **Side/roof field comparison (new).** From `table_e3_trips.csv`: 0.46 (0.40–0.50 by route)
+  against Wetzel 2022 (0.43) and TNO SolarMoves 2025 (0.46).
+- **E11 sensitivity (new).** One-at-a-time swings of final f_ss: wake-up load 13.8 pp (A1),
+  chain efficiency 9.7, cell temperature 3.3, mismatch 3.2 (6.9 for A3), heading 1.7; weather
+  year, tree τ and traffic each < 0.5 pp.
+- **Structure and space (8 pages).** Validation in three levels (Table IV with a Level column,
+  Fig. 10 now 2×2); power-path TikZ diagram (Fig. 5) and figures 7 (power path) and 8
+  (tornado); Fig. 11 cropped to one column (`fig_render_col.png`, cropped by `paper.figures`).
+  To fit: prior-work table turned into a sentence, Nomenclature removed (symbols defined in
+  the text), time-of-day figure (old Fig. 5) removed (still built), design table merged into
+  Table III, four secondary references removed (Samadi, Jakubiec, UMEP, Middel), captions and
+  prose tightened. New references: Wetzel 2022, TNO 2025, Peibst 2022, Karoui 2023, Kutter
+  2021, Hayakawa 2022, Kritzinger 2018, SRRL (Stoffel & Andreas).
+- **Text.** Units in Eqs. (1), (2); annual mapping t_d = 3600 s · D/(n_trip v̄); the 17:00
+  trip replays the 16:00 traces; Faiman justified by Hayakawa 2022; limitation that parking
+  shade also lowers the cooling load (penalty overstated); London baseline an upper bound.
+
 ## 2026-11-03 · P9 / submission version (v2.0.0-journal)
 
 Sources: `src/solaris/paper.py`, `configs/paper.yaml`, `paper/main.tex` (rules

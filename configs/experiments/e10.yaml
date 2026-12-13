@@ -1,0 +1,29 @@
+# E10 -- physical check of the facet irradiance chain against measured tilted and vertical
+# irradiance (journal revision, 2026-12). experiments/e10_srrl/run.py.
+# NREL Solar Radiation Research Laboratory, Baseline Measurement System, Golden, Colorado
+# (MIDC site BMS, doi:10.7799/1052221, CC BY 4.0), 1-min data. The same Perez chain as the
+# twin (src/solaris/pv/series.py facet_terms) predicts each surface from measured GHI, DNI,
+# DHI and albedo; sun position from pvlib SPA.
+site: {id: BMS, latitude: 39.742, longitude: -105.18, altitude: 1828.8, tz: Etc/GMT+7}
+year: 2023
+columns:
+  ghi: "Global CMP22 (vent/cor) [W/m^2]"
+  dni: "Direct NIP [W/m^2]"
+  dhi: "Diffuse CM22-1 (vent/cor) [W/m^2]"
+  albedo: "Albedo (CMP11)"
+  snow: "Snow Depth [cm]"
+surfaces:                         # name: [tilt deg, azimuth deg, measured column]
+  S40:  [40, 180, "Global 40-South CMP22 [W/m^2]"]
+  V-E:  [90,  90, "Global 90-East PSP [W/m^2]"]
+  V-S:  [90, 180, "Global 90-South PSP [W/m^2]"]
+  V-W:  [90, 270, "Global 90-West PSP [W/m^2]"]
+excluded:                         # NREL: since 2011 the north sensors see an 11-ft building
+  V-N: "Global 90-North PSP [W/m^2]"
+quality:
+  max_zenith_deg: 85.0
+  min_ghi: 20.0
+  closure_tol: 0.08               # |GHI - (DNI cos z + DHI)| / GHI, BSRN-style component check
+  snow_albedo: 0.4                # snow day: daytime (zenith < 70) median albedo above this,
+  snow_depth_cm: 3.0              # or median snow depth above this (sensor reads ~2 cm bare)
+  snow_day_max_zenith_deg: 70.0
+  min_valid_minutes: 45           # minutes per hour for an hourly comparison

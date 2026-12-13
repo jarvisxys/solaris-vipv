@@ -2,13 +2,13 @@
 
 # SOLARIS-Twin
 
-**A digital twin for shading-aware assessment of vehicle-integrated photovoltaics on a heavy electric vehicle**
+**An urban digital twin for shading-aware energy assessment of vehicle-integrated photovoltaics in electric vehicles**
 
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.23896001-1682D4)](https://doi.org/10.5281/zenodo.23896001)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2a9d8f)](LICENSE)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
 ![Snakemake](https://img.shields.io/badge/pipeline-Snakemake-039475)
-![Tests](https://img.shields.io/badge/tests-568%20passed-2a9d8f)
+![Tests](https://img.shields.io/badge/tests-582%20passed-2a9d8f)
 ![Unity 6](https://img.shields.io/badge/twin-Unity%206%20%2B%20Cesium-222222)
 [![Paper](https://img.shields.io/badge/paper-PDF-d1495b)](paper/main.pdf)
 
@@ -23,7 +23,7 @@ Solar panels on a car are usually judged as if the whole skin were a flat roof u
 It extends the SOLARIS conference toolkit (an hour-by-hour energy model of a 2.5 t, seven-seat electric vehicle) with a lidar-built 3D model of central Phoenix, Arizona. The vehicle drives traffic-simulated trips on real arterials, parks at five sites, and the shadow on each of its five PV facets is computed every second while driving and every five minutes while parked, for a whole typical year.
 
 > [!NOTE]
-> This repository is the code and data pipeline behind the journal manuscript *"A Digital Twin for Shading-Aware Assessment of Vehicle-Integrated Photovoltaics on a Heavy Electric Vehicle"* (A. Kumar, A. Gaikwad, A. Deo), submitted to the IEEE Transactions on Transportation Electrification. It extends our ITEC-AP 2026 conference paper. Every number in [`paper/main.pdf`](paper/main.pdf) is written by a Snakemake rule from the files in [`results/`](results/).
+> This repository is the code and data pipeline behind the journal manuscript *"An Urban Digital Twin for Shading-Aware Energy Assessment of Vehicle-Integrated Photovoltaics in Electric Vehicles"* (A. Kumar, A. Gaikwad, A. Deo), submitted to the IEEE Transactions on Transportation Electrification. It extends our ITEC-AP 2026 conference paper. Every number in [`paper/main.pdf`](paper/main.pdf) is written by a Snakemake rule from the files in [`results/`](results/).
 
 ## Results at a glance
 
@@ -33,9 +33,12 @@ It extends the SOLARIS conference toolkit (an hour-by-hour energy model of a 2.5
 | ... with the five facets facing where they really face | **0.677** |
 | ... for a suburban commuter after parking shade, driving shade and electrical mismatch | **0.512** |
 | ... for a car parked at a downtown street-canyon curb | **0.256** |
+| ... with direct charging and a 100 W wake-up load while parked (commuter / downtown) | **0.479 / 0.226** |
+| Downtown result over other stalls that meet the same parking rules (interquartile range) | **0.25-0.35** |
 | Share of the shading loss that happens while parked (commuter / downtown) | **92 % / 95 %** |
 | Shading-aware design equation vs. the full simulation | **within 2.6 %** |
 | Unity ray-casting twin vs. the Python shading engine | **99.1 % agreement over 15.5 million sample-seconds** |
+| Measured vertical-plane irradiance at NREL SRRL, model bias | **1.0-2.2 %** |
 
 *Self-sufficiency* is the share of the vehicle's yearly energy demand that it covers on board (PV plus small thermoelectric and suspension-recovery terms). Parking, not driving, decides most of the outcome: the street canyon costs at most 0.017 while driving.
 
@@ -13457,10 +13460,10 @@ flowchart LR
         PV["facet irradiance, Faiman<br/>temperature, mismatch"]
     end
     CM["SOLARIS conference model v1.1.0<br/>hour-by-hour state of charge"]
-    EX["experiments E0-E8"]
+    EX["experiments E0-E12"]
     P["paper/main.pdf<br/>(macros + figures)"]
     U["Unity 6 + Cesium twin<br/>Google 3D Tiles"]
-    X["cross-checks:<br/>SOLWEIG, Mapillary"]
+    X["cross-checks:<br/>SOLWEIG, Mapillary, NREL SRRL"]
 
     L --> R
     N --> C
@@ -13513,11 +13516,17 @@ flowchart TB
         e5["e5_annual"]
         e7["e7_facets, e7_inversion"]
         e8["e8_export, e8_unity, e8_twin_agreement,<br/>e8_mapillary_fetch, e8_mapillary_svf"]
+        e9["e9_fine, e9_powerpath"]
+        e10["e10_srrl"]
+        e11["e6_holdout, e11_sensitivity"]
+        e12["e12_parking_spread"]
         rt --> e3 & e8
         fs --> e2 & e3 & e4
         e3 & e4 --> e6
         e3 & e4 & e6 --> e5
         e5 & e6 --> e7
+        e5 --> e9 --> e11
+        e4 & e9 --> e12
     end
     paper["paper_macros, paper_figures, paper"]
     P2 --> EXP
@@ -13622,11 +13631,43 @@ The conference design equation is extended with the archetype's shading factors 
 </details>
 
 <details>
-<summary><b>E8 - Cross-verification</b> (Unity 99.1 %, Mapillary sky view MAE 0.054)</summary>
+<summary><b>E8 - Cross-verification</b> (Unity 99.1 %, Mapillary sky view MAE 0.071)</summary>
 
-The Unity twin ray-casts the same trips independently and agrees with the Python engine on 99.1 % of 15.5 million sample-seconds. Sky view factors from seven Mapillary street panoramas match the engine with a mean absolute error of 0.054 (r = 0.92). Code: [`experiments/e8_validation/run.py`](experiments/e8_validation/run.py).
+The Unity twin ray-casts the same trips independently and agrees with the Python engine on 99.1 % of 15.5 million sample-seconds. Sky view factors from 19 Mapillary street panoramas match the engine with a mean absolute error of 0.071 (r = 0.89); one panorama taken on a deck above the route is flagged automatically and left out. Code: [`experiments/e8_validation/run.py`](experiments/e8_validation/run.py).
 
-<img src="docs/readme/fig_validation.png" width="75%" alt="Paper figure: Unity agreement and Mapillary sky view comparison">
+<img src="docs/readme/fig_validation.png" width="75%" alt="Paper figure: Unity agreement, Mapillary sky view, measured vertical-plane irradiance at NREL SRRL and the side-to-roof ratio against on-vehicle data">
+
+</details>
+
+<details>
+<summary><b>E9 - Power path to the pack</b> (a 100 W wake-up load costs 7 % for the commuter, 13 % at the curb)</summary>
+
+Each facet's MPPT converter loses more at part load, and a parked car must wake its high-voltage system to charge; a 1 kWh low-voltage buffer beats direct charging from 25 W at the curb and from 100 W for the commuter. Code: [`experiments/e9_powerpath/run.py`](experiments/e9_powerpath/run.py).
+
+<img src="docs/readme/fig_powerpath.png" width="55%" alt="Paper figure: final self-sufficiency against the parked wake-up load for direct charging and a low-voltage buffer">
+
+</details>
+
+<details>
+<summary><b>E10 - Measured irradiance</b> (NREL SRRL vertical planes, bias 1.0-2.2 %)</summary>
+
+One year of one-minute measurements at the NREL Solar Radiation Research Laboratory drives the twin's transposition chain, which predicts the east, south and west vertical planes with 1.0-2.2 % bias and the 40° south plane with 0.1 %. Code: [`experiments/e10_srrl/run.py`](experiments/e10_srrl/run.py).
+
+</details>
+
+<details>
+<summary><b>E11 - Sensitivity</b> (the wake-up load moves self-sufficiency most, 13.8 points for the commuter)</summary>
+
+One factor at a time around the final case: wake-up load, chain efficiency, mismatch (with the holdout error of the fit), cell temperature, parking heading, weather year, tree transmissivity and traffic. Code: [`experiments/e11_sensitivity/run.py`](experiments/e11_sensitivity/run.py).
+
+<img src="docs/readme/fig_sensitivity.png" width="55%" alt="Paper figure: one-at-a-time sensitivity of the final self-sufficiency">
+
+</details>
+
+<details>
+<summary><b>E12 - Other parking stalls</b> (downtown 0.25-0.35, commuter 0.50-0.55)</summary>
+
+Up to 20 other stalls per parking setting, picked by the same rules as the reference sites, give the spread of the parking factor and of the final self-sufficiency. Code: [`experiments/e12_parking_spread/run.py`](experiments/e12_parking_spread/run.py).
 
 </details>
 
@@ -13643,9 +13684,9 @@ projsync --file us_noaa_g2018u0.tif
 ```
 
 ```bash
-pytest -q            # 568 regression and verification tests
+pytest -q            # 582 regression and verification tests
 snakemake -n         # dry run of the whole DAG
-snakemake -c8 all    # fetch, build the city, run E0-E8, write the paper
+snakemake -c8 all    # fetch, build the city, run E0-E12, write the paper
 snakemake -c1 paper  # only rebuild paper/main.pdf from results/ (needs pdflatex)
 ```
 
@@ -13662,7 +13703,7 @@ The Unity project in [`twin/unity/`](twin/unity/) (Unity 6.3 LTS, Cesium for Uni
 | `src/solaris/` | `legacy/` (conference code, byte-identical), `core/`, `weather/`, `geometry/`, `vehicle/`, `trajectory/`, `shading/`, `pv/`, `twin_io/`, `paper.py` |
 | `geom/` | QGIS review helper for the building-change step |
 | `routes/v1`, `routes/v2` | frozen route and parking GeoJSON with SHA-256 manifests (v2 is used; v1 was selected on a surface model with power-line artefacts) |
-| `experiments/` | `e0_reproduce/` ... `e8_validation/` |
+| `experiments/` | `e0_reproduce/` ... `e12_parking_spread/` |
 | `results/` | summary tables and JSON (large outputs are not committed) |
 | `twin/` | Unity project, Blender build scripts for the vehicle, Python-Unity exchange schema |
 | `paper/` | journal LaTeX, generated macros and figures, `main.pdf` |
@@ -13706,7 +13747,7 @@ If you use this code, please cite the archived release and the conference paper 
   booktitle = {IEEE Transportation Electrification Conference and Expo, Asia-Pacific (ITEC-AP 2026)},
   address   = {Busan, Republic of Korea},
   year      = {2026},
-  note      = {Accepted}
+  note      = {Presented at ITEC-AP 2026, Busan, 1--4 December 2026}
 }
 ```
 

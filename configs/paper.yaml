@@ -1,10 +1,21 @@
 # P9 journal paper: reporting choices that are not experiment settings (src/solaris/paper.py).
 # Every number in paper/ comes from results/ through paper/generated/macros.tex.
 e8_svf:
-  # Mapillary panorama taken on the deck of bridge way 37439183; R-DENSE passes underneath
-  # (frozen trace: z_road = DEM, covered). Reported with and without it (changelog 2026-10-25).
-  exclude_id: "1752691012354126"
-  exclude_reason: overpass deck above the route
+  # Panoramas taken on top of a structure (DSM - DEM above the camera, e.g. the deck of bridge
+  # way 37439183 over R-DENSE) are flagged by experiments/e8_validation (on_structure) and
+  # reported with and without them (changelog 2026-10-25, rule automated 2026-12-12).
+  exclude_reason: panorama on a deck above the route
+field_side_roof:          # measured side-to-roof irradiance ratios on driving vehicles (literature)
+  case: C0.03             # E3 case compared (buildings and trees, tau 0.03), TMY sky
+  sky: tmy
+  wetzel2022: 0.431       # Wetzel et al., Prog. Photovolt. 2022, urban drives, mean side/roof
+  tno2025: [1.3, 2.8]     # TNO SolarMoves 2025: side 1.3, roof 2.8 kWh/m2 (NL/DE fleet)
+fig_render:
+  file: fig_render.png    # Unity twin, R-DENSE fwd 08:00, 2023-12-21 15:03:52 UTC (E8 render)
+  column_file: fig_render_col.png
+  crop_px: [715, 115, 2677, 960]   # left, top, right, bottom of the 3072x1440 frame: no HUD panels
+  width_px: 1400   # 400 dpi at the 3.5 in column; keeps the PNG under the 1 MB repo limit
+  credit: "Imagery © Google, Cesium"   # provider attribution kept on the image
 fig_aoi:
   decimate: 20            # DSM pixels per map pixel (0.5 m -> 10 m)
   margin_km: 0.6          # map extent: routes and sites plus this margin
@@ -19,8 +30,6 @@ fig_aoi:
     P2: [-20, -9]
     P4: [14, 9]
     P3: [-16, 9]
-fig_render:
-  file: fig_render.png    # Unity twin, R-DENSE fwd 08:00, 2023-12-21 15:03:52 UTC (E8 render)
 archetype_short:          # labels in figures and tables
   A1: commuter
   A2: downtown street

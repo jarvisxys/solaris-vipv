@@ -1,0 +1,15 @@
+# E12 -- spread of the parking factor between stalls of one kind (review 2026-12-13).
+# experiments/e12_parking_spread/run.py. Each setting P1-P3 is re-sampled with the same
+# rule that chose its reference stall (configs/site/phoenix.yaml parking; src/solaris/
+# trajectory/parking.py), P5 is the shade roof over every P1 stall. F_park per stall uses
+# the E4 arithmetic (headings averaged, tau as E4 base); the reference stall must
+# reproduce E4. The f_ss range is estimated through Eq. (11) with the E9 composition.
+settings: [P1, P2, P3, P5]
+n_stalls: 20                      # per setting, reference stall included
+min_separation_m: 10.0            # between sampled stalls
+svf_screen: 400                   # P1: candidates screened for SVF before sampling
+seed: 12
+step_min: 5                       # as E4 (about 6 s per stall and heading)
+day_stride: 1
+closure_tol: 1.0e-5               # reference stall vs results/e4/table_e4.csv (written to 6 digits)
+quantiles: [0.25, 0.75]

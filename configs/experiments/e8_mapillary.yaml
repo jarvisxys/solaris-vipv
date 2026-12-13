@@ -1,0 +1,11 @@
+# E8 Mapillary SVF check, journal revision (2026-12): more panoramas than the first pass.
+# Overrides the mapillary block of configs/experiments/e8.yaml, which stays as run in P8 (its
+# other blocks feed the Unity rules). experiments/e8_validation/run.py merges the two.
+routes: [R-DENSE, R-MIXED, R-OPEN]
+per_route: 40
+min_separation_m: 75.0
+search_step_m: 150.0
+# A panorama is left out of the "kept" statistics when the raster surface at the camera
+# (DSM - DEM) is higher than the camera: the photo was taken on top of a structure (bridge
+# deck) that the engine places above the camera.
+structure_tol_m: 0.0

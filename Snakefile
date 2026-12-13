@@ -69,6 +69,11 @@ rule all:
         "results/e8/summary_e8_unity.json",
         "results/e8/summary_e8_svf.json",
         "results/e7/summary_e7.json",
+        "results/e6/summary_e6_holdout.json",
+        "results/e9/summary_e9.json",
+        "results/e10/summary_e10.json",
+        "results/e11/summary_e11.json",
+        "results/e12/summary_e12.json",
         "paper/main.pdf",
 
 
@@ -643,10 +648,12 @@ rule e8_twin_agreement:
 
 
 rule e8_mapillary_fetch:
-    """Mapillary panoramas near R-DENSE and R-MIXED and their sky segmentation (cached)."""
+    """Mapillary panoramas near R-DENSE, R-MIXED and R-OPEN and their sky segmentation
+    (cached); sampling in configs/experiments/e8_mapillary.yaml."""
     input:
         f"{ROUTES}/MANIFEST.json",
         cfg=E8_CFG,
+        revision="configs/experiments/e8_mapillary.yaml",
     output:
         "data/raw/mapillary/MANIFEST.json",
     run:
@@ -659,6 +666,7 @@ rule e8_mapillary_svf:
         RASTERS,
         manifest="data/raw/mapillary/MANIFEST.json",
         cfg=E8_CFG,
+        revision="configs/experiments/e8_mapillary.yaml",
         code="src/solaris/imagery/mapillary.py",
     output:
         table="results/e8/table_e8_svf.csv",
@@ -726,6 +734,131 @@ rule e7_inversion:
         )
 
 
+# ---------------------------------------------------------------- revision / E9-E11
+E9_CFG = "configs/experiments/e9.yaml"
+
+
+rule e9_fine:
+    """E9 stage 1: the E5 final step per facet at 5-min steps (closes to E5 within 1e-6),
+    the E11 sensitivity cases and the F_sh composition. Long run (~E5): launch detached."""
+    input:
+        RASTERS,
+        traces="results/p6/table_traces.csv",
+        e5="results/e5/table_e5_hourly.csv.gz",
+        fit="results/e6/fit_fmm.json",
+        tmy=nsrdb_raw("tmy"),
+        cfg=E9_CFG,
+        sched=SCHED_CFG,
+        vehicle=VEHICLE_CFG,
+        code=PV_SRC + ["src/solaris/shading/parked.py", "src/solaris/trajectory/schedules.py"],
+    output:
+        npz=f"{DD}/e9/fine.npz",
+        summary="results/e9/summary_e9_fine.json",
+    run:
+        experiment("e9_powerpath").fine(output.npz, output.summary)
+
+
+rule e9_powerpath:
+    """E9 stage 2: per-facet converter part-load loss and the parked HV wake-up threshold
+    (direct vs low-voltage buffer) through the SoC loop; ideal reproduces E5 final f_ss."""
+    input:
+        npz=f"{DD}/e9/fine.npz",
+        e5="results/e5/table_e5.csv",
+        tmy=nsrdb_raw("tmy"),
+        cfg=E9_CFG,
+        sched=SCHED_CFG,
+        vehicle=VEHICLE_CFG,
+        code=["src/solaris/powerpath.py"],
+    output:
+        table="results/e9/table_e9.csv",
+        summary="results/e9/summary_e9.json",
+    run:
+        experiment("e9_powerpath").powerpath(input.npz, output.table, output.summary)
+
+
+rule e12_parking_spread:
+    """E12: F_park over several stalls per parking setting (same selection rule as the
+    reference stall, which must reproduce E4) and the f_ss range through Eq. (11).
+    Long run (E4 arithmetic per stall and heading): launch detached."""
+    input:
+        RASTERS,
+        sites=f"{ROUTES}/MANIFEST.json",
+        e4="results/e4/table_e4.csv",
+        e9="results/e9/summary_e9_fine.json",
+        e5="results/e5/table_e5.csv",
+        tmy=nsrdb_raw("tmy"),
+        cfg="configs/experiments/e12.yaml",
+        e4cfg="configs/experiments/e4.yaml",
+        vehicle=VEHICLE_CFG,
+        code=["experiments/e4_parking/run.py", "src/solaris/trajectory/parking.py"],
+    output:
+        table="results/e12/table_e12.csv",
+        summary="results/e12/summary_e12.json",
+    run:
+        experiment("e12_parking_spread").main(output.table, output.summary)
+
+
+rule e6_holdout:
+    """E6 holdout: the bishop88 string model on R-MIXED/R-OPEN trips and P1/P5 parked, scored
+    against the F_mm(s) fit (fitted on R-DENSE and P2/P3 only)."""
+    input:
+        RASTERS,
+        traces="results/p6/table_traces.csv",
+        fit="results/e6/fit_fmm.json",
+        cfg="configs/experiments/e6_holdout.yaml",
+        sched=SCHED_CFG,
+        vehicle=VEHICLE_CFG,
+        electrical=ELEC_CFG,
+    output:
+        table="results/e6/holdout_e6.csv",
+        summary="results/e6/summary_e6_holdout.json",
+    run:
+        experiment("e6_holdout").main(output.table, output.summary)
+
+
+rule e11_sensitivity:
+    """E11: one-at-a-time f_ss sensitivity (chain efficiency, cell temperature, tau, heading,
+    mismatch, traffic, weather year, wake-up load) through the conference SoC loop."""
+    input:
+        npz=f"{DD}/e9/fine.npz",
+        fine="results/e9/summary_e9_fine.json",
+        e9="results/e9/table_e9.csv",
+        e5="results/e5/table_e5.csv",
+        e3="results/e3/table_e3_trips.csv",
+        hold="results/e6/summary_e6_holdout.json",
+        tmy=nsrdb_raw("tmy"),
+        cfg="configs/experiments/e11.yaml",
+        sched=SCHED_CFG,
+    output:
+        table="results/e11/table_e11.csv",
+        summary="results/e11/summary_e11.json",
+    run:
+        experiment("e11_sensitivity").main(output.table, output.summary)
+
+
+# No inputs on purpose (download): delete the cached file to fetch it again.
+rule e10_fetch:
+    """NREL SRRL BMS 1-min data, 2023 (MIDC; CC BY 4.0)."""
+    output:
+        "data/raw/srrl/bms_2023.csv.gz",
+    run:
+        experiment("e10_srrl").fetch(output[0])
+
+
+rule e10_srrl:
+    """E10: measured plane-of-array irradiance (vertical E/S/W, 40 deg S) at NREL SRRL vs the
+    pipeline's own transposition (series.facet_terms)."""
+    input:
+        raw="data/raw/srrl/bms_2023.csv.gz",
+        cfg="configs/experiments/e10.yaml",
+        code=["src/solaris/pv/series.py"],
+    output:
+        table="results/e10/table_e10_hourly.csv",
+        summary="results/e10/summary_e10.json",
+    run:
+        experiment("e10_srrl").run(input.raw, output.table, output.summary)
+
+
 # ---------------------------------------------------------------- P9 paper
 # snakemake -c1 paper: macros and figures from results/, then pdflatex (three passes).
 PAPER_RESULTS = [
@@ -753,6 +886,17 @@ PAPER_RESULTS = [
     "results/e8/summary_e8_unity.json",
     "results/e8/table_e8_trips.csv",
     "results/e8/table_e8_svf.csv",
+    "results/e3/table_e3_trips.csv",
+    "results/e6/summary_e6_holdout.json",
+    "results/e9/summary_e9_fine.json",
+    "results/e9/summary_e9.json",
+    "results/e9/table_e9.csv",
+    "results/e10/summary_e10.json",
+    "results/e10/table_e10_hourly.csv",
+    "results/e11/summary_e11.json",
+    "results/e11/table_e11.csv",
+    "results/e12/summary_e12.json",
+    "results/e12/table_e12.csv",
 ]
 PAPER_FIGS = [
     "fig_aoi.pdf",
@@ -762,6 +906,9 @@ PAPER_FIGS = [
     "fig_fmm.pdf",
     "fig_nomograph.pdf",
     "fig_validation.pdf",
+    "fig_powerpath.pdf",
+    "fig_sensitivity.pdf",
+    "fig_render_col.png",
 ]
 
 
@@ -793,6 +940,7 @@ rule paper_figures:
         sched=SCHED_CFG,
         cfg="configs/paper.yaml",
         code="src/solaris/paper.py",
+        render="paper/figures/fig_render.png",
     output:
         [f"paper/figures/{f}" for f in PAPER_FIGS],
     run:

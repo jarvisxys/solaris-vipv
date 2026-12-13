@@ -11,6 +11,7 @@ PAPER = Path(__file__).resolve().parents[1] / "paper"
 PREFIXES = (
     "Bz", "Gap", "Wx", "Geo", "Fresh", "Route", "Site", "Facet", "Psix",
     "Eone", "Etwo", "Ethree", "Efour", "Efive", "Esix", "Eseven", "Eeight",
+    "Enine", "Eten", "Eeleven", "Field",
 )  # fmt: skip
 
 

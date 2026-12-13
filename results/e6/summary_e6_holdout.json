@@ -1,0 +1,87 @@
+{
+  "fit": {
+    "k": 1.4902330715329113,
+    "alpha": 0.46176810167861193,
+    "beta": 0.5776200219812678
+  },
+  "holdout": {
+    "driving": {
+      "rows": 634411,
+      "Wh": 34062.11434,
+      "nonuniform_rows": 46786,
+      "energy_share_shaded": 0.05064,
+      "F_mm_model": 0.97831,
+      "F_mm_fit": 0.97405,
+      "err": -0.00436
+    },
+    "parking": {
+      "rows": 1512728,
+      "Wh": 18839640.16373,
+      "nonuniform_rows": 179427,
+      "energy_share_shaded": 0.11344,
+      "F_mm_model": 0.93668,
+      "F_mm_fit": 0.93836,
+      "err": 0.00179
+    }
+  },
+  "fit_set": {
+    "driving": {
+      "rows": 707498,
+      "Wh": 31976.94297,
+      "nonuniform_rows": 57120,
+      "energy_share_shaded": 0.0935,
+      "F_mm_model": 0.95842,
+      "F_mm_fit": 0.95955,
+      "err": 0.00118
+    },
+    "parking": {
+      "rows": 1140007,
+      "Wh": 7029115.9459,
+      "nonuniform_rows": 394285,
+      "energy_share_shaded": 0.51983,
+      "F_mm_model": 0.72819,
+      "F_mm_fit": 0.72516,
+      "err": -0.00417
+    }
+  },
+  "by_route": {
+    "driving|R-MIXED": {
+      "rows": 373441,
+      "Wh": 20238.13323,
+      "nonuniform_rows": 26454,
+      "energy_share_shaded": 0.05151,
+      "F_mm_model": 0.97615,
+      "F_mm_fit": 0.97356,
+      "err": -0.00265
+    },
+    "driving|R-OPEN": {
+      "rows": 260970,
+      "Wh": 13823.98111,
+      "nonuniform_rows": 20332,
+      "energy_share_shaded": 0.04936,
+      "F_mm_model": 0.98148,
+      "F_mm_fit": 0.97477,
+      "err": -0.00684
+    },
+    "parking|P1": {
+      "rows": 756364,
+      "Wh": 11285686.81668,
+      "nonuniform_rows": 14291,
+      "energy_share_shaded": 0.01409,
+      "F_mm_model": 0.99683,
+      "F_mm_fit": 0.99642,
+      "err": -0.00041
+    },
+    "parking|P5": {
+      "rows": 756364,
+      "Wh": 7553953.34706,
+      "nonuniform_rows": 165136,
+      "energy_share_shaded": 0.26187,
+      "F_mm_model": 0.84682,
+      "F_mm_fit": 0.8516,
+      "err": 0.00565
+    }
+  },
+  "max_abs_err_case": 0.15619,
+  "energy_weighted_abs_err": 0.00469
+}

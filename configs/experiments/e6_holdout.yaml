@@ -1,0 +1,9 @@
+# E6 holdout -- the E6 bishop88 string model on cases the F_mm(s) fit never saw.
+# experiments/e6_holdout/run.py; fit from results/e6/fit_fmm.json (R-DENSE trips, P2/P3 parked).
+driving:                          # every R-MIXED and R-OPEN trip of E3
+  routes: [R-MIXED, R-OPEN]
+  skies: [tmy]
+parking:                          # P1 and P5 at their E5 headings, every daylight 5-min step
+  sites: [P1, P5]
+  step_min: 5
+tree_transmissivity: 0.03

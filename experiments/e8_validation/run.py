@@ -41,6 +41,7 @@ from solaris.weather import tmy_hourly
 from solaris.weather.nsrdb import _user_env
 
 E8_YAML = REPO_ROOT / "configs" / "experiments" / "e8.yaml"
+E8_MAPILLARY_YAML = REPO_ROOT / "configs" / "experiments" / "e8_mapillary.yaml"
 E3_YAML = REPO_ROOT / "configs" / "experiments" / "e3.yaml"
 UNITY_OUT = D / "e8" / "unity"
 LOGS = D / "logs"
@@ -49,6 +50,12 @@ LOGS = D / "logs"
 def cfgs():
     load = lambda p: yaml.safe_load(p.read_text(encoding="utf-8"))  # noqa: E731
     return load(E8_YAML), load(E3_YAML), site_config(), vehicle_config()
+
+
+def mapillary_cfg(e8):
+    """The P8 mapillary block of e8.yaml with the revision overrides of e8_mapillary.yaml."""
+    over = yaml.safe_load(E8_MAPILLARY_YAML.read_text(encoding="utf-8")) or {}
+    return {**e8["mapillary"], **over}
 
 
 def e3_module():
@@ -377,7 +384,7 @@ def mapillary_fetch(out_manifest):
     from solaris.imagery import mapillary as mp
 
     e8, _, cfg, _ = cfgs()
-    mc = e8["mapillary"]
+    mc = mapillary_cfg(e8)
     chosen = []
     for route in mc["routes"]:
         line = route_line(route, cfg)
@@ -437,13 +444,15 @@ def mapillary_svf(manifest, out_table, out_summary, out_fig):
     from solaris.imagery import mapillary as mp
 
     e8, _, cfg, _ = cfgs()
-    mc = e8["mapillary"]
+    mc = mapillary_cfg(e8)
     im = pd.DataFrame(json.loads(Path(manifest).read_text(encoding="utf-8"))["images"])
     if im.empty:
         raise RuntimeError("no Mapillary panoramas were selected")
     w, h = mc["mask_size"]
     im["svf_image"] = [mp.svf_equirect(mp.sky_mask(mp.detections(i), w, h)) for i in im["id"]]
     z0 = ground(im["x"], im["y"])
+    im["structure_m"] = ground(im["x"], im["y"], layer="dsm.tif") - z0
+    im["on_structure"] = im["structure_m"] > mc["camera_height_m"] + mc["structure_tol_m"]
     for hc in [mc["camera_height_m"], *mc["height_sweep_m"]]:
         h_b, h_a = horizons(im["x"].to_numpy(), im["y"].to_numpy(), z0 + hc, cfg["shading"])
         im[f"svf_engine_b_{hc:g}"] = sky_view_factor(h_b)
@@ -462,8 +471,14 @@ def mapillary_svf(manifest, out_table, out_summary, out_fig):
 
     hc = mc["camera_height_m"]
     img = im["svf_image"].to_numpy()
+    kept = im[~im["on_structure"]]
     summary = {
         "points": int(len(im)),
+        "on_structure": im.loc[im["on_structure"], "id"].astype(str).tolist(),
+        "kept": {
+            "points": int(len(kept)),
+            **stats(kept[f"svf_engine_a_{hc:g}"].to_numpy(), kept["svf_image"].to_numpy()),
+        },
         "per_route": im["route"].value_counts().to_dict(),
         "camera_height_m": hc,
         "buildings_trees": stats(im[f"svf_engine_a_{hc:g}"].to_numpy(), img),

@@ -51,7 +51,7 @@ references:
       date-start: "2026-12-01"
       date-end: "2026-12-04"
     year: 2026
-    notes: "Accepted for presentation"
+    notes: "Presented at ITEC-AP 2026, Busan, 1-4 December 2026"
   - type: software
     title: "SOLARIS: An open toolkit for solar-assisted heavy EV feasibility assessment"
     authors:

@@ -1,0 +1,31 @@
+# E9 -- PV power path and charging architecture (journal revision, 2026-12).
+# experiments/e9_powerpath/run.py; model in src/solaris/powerpath.py.
+# Stage 1 (fine) recomputes the E5 final step per facet at 5-min steps (driving 1 s binned
+# to 5 min, parked at 5 min per heading) plus the E11 sensitivity cases; the sum over facets
+# must reproduce E5's final-step harvest. Stage 2 runs the power path through the SoC loop.
+archetypes: [A1, A2, A3, A4]
+weather: tmy
+tree_transmissivity: 0.03
+step_min: 5
+day_stride: 1
+closure_tol: 1.0e-6               # fine stage vs results/e5/table_e5.csv (same arithmetic)
+
+sensitivity:                      # extra cases of stage 1 for E11
+  tau: [0.1, 0.3]
+  hot:                            # cell temperature with no air behind the skin
+    driving: close_mount          # configs/vehicle/solaris_p0.yaml faiman_sensitivity
+    parked: semi_integrated
+
+converter:                        # per-facet MPPT, loss P0 + k P^2 (Erickson & Maksimovic)
+  p0_frac: 0.005                  # no-load loss, share of rated facet power
+  k_frac: 0.02                    # conduction loss at rated power -> peak 98.0 %, 97.5 % rated
+
+hv_awake_when_cooling: true       # parked cabin cooling (conference load, T > 28 C) keeps HV on
+variant_no_cooling_wake: true     # also run direct/buffer at p_wake_ref_W with HV awake only while driving (review 2026-12-13)
+p_wake_W: [0, 10, 25, 50, 100, 150, 200, 300, 400, 500, 700]
+p_wake_ref_W: [25, 100, 700]      # Kutter et al. 2021: 25 W benchmark, 100 W, 700 W measured
+buffer:                           # low-voltage buffer (auxiliary-battery architecture, Yavasoglu 2025)
+  e_kwh: 1.0
+  eta_charge: 0.95
+  eta_transfer: 0.95              # LV -> HV DC-DC
+  p_transfer_W: 2000.0

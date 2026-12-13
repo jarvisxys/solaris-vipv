@@ -1,0 +1,11 @@
+# E11 -- one-at-a-time sensitivity of the final f_ss (journal revision, 2026-12).
+# experiments/e11_sensitivity/run.py. Every variant is an hourly PV series fed to the same
+# conference SoC loop (core.simulate, pv_kwh=); the base is E5's final step (TMY).
+archetypes: [A1, A2, A3, A4]
+weather: tmy
+base_tol: 1.0e-5                  # base variant vs results/e5/table_e5.csv final f_ss
+kappa: [0.70, 0.86]               # chain efficiency (base 0.80); 0.86 = PVWatts default 14 % losses
+traffic_case: C0.03               # E3 case matching the E5 final shading (tau 0.03)
+traffic_base: medium              # SUMO demand replayed by the archetypes (schedules demand_seed)
+p_wake_W: [25, 700]               # E9 direct-to-HV, Kutter et al. 2021 benchmark and measured
+weather_alt: y2023_hourly         # E5 measured-year run (NSRDB 2023, hourly)
